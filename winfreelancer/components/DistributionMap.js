@@ -1,0 +1,21 @@
+'use client';
+import {useEffect,useState} from 'react';import Icon from '@/components/Icon';import {MAP_VIEWBOX,DIVISIONS,DIVISION_CITIES,DISTRICT_POINTS,HUBS,ROUTES} from '@/lib/bd-map';
+// Animated delivery map of Bangladesh (from the "Are You Ready" website).
+const BN={dhaka:'ঢাকা',chattogram:'চট্টগ্রাম',khulna:'খুলনা',rajshahi:'রাজশাহী',sylhet:'সিলেট',barishal:'বরিশাল',rangpur:'রংপুর',mymensingh:'ময়মনসিংহ'},IDS=Object.keys(BN).filter(x=>x!=='dhaka');
+const curve=(a,b,k)=>{const dx=b.x-a.x,dy=b.y-a.y;return `M${a.x},${a.y} Q${((a.x+b.x)/2-dy*k).toFixed(1)},${((a.y+b.y)/2+dx*k).toFixed(1)} ${b.x},${b.y}`;};
+const R=ROUTES.map((r,i)=>({...r,d:curve(r.from,r.to,i%2?-.18:.18)}));
+export default function DistributionMap({time,note}){
+  const [t,setT]=useState(0),[h,setH]=useState(null),[still,setStill]=useState(true),at=h||IDS[t%IDS.length],{width:W,height:H}=MAP_VIEWBOX;
+  useEffect(()=>{const m=matchMedia('(prefers-reduced-motion: reduce)').matches;setStill(m);if(m)return;const i=setInterval(()=>setT(x=>x+1),2600);return()=>clearInterval(i);},[]);
+  return <div className="relative rounded-3xl bg-slate-900/70 border border-white/10 p-5 sm:p-6 text-white max-w-[460px] mx-auto">
+    <div className="flex items-center justify-between pb-4 border-b border-white/10 text-sm"><b className="flex items-center gap-2 text-emerald-300"><i className="w-2.5 h-2.5 rounded-full bg-emerald-400"/>সারা দেশে ডেলিভারি</b><span className="text-slate-400">৮ বিভাগ, ৬৪ জেলা</span></div>
+    <div className="relative mx-auto mt-4 w-full max-w-[290px]" style={{aspectRatio:`${W} / ${H}`}}><svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 w-full h-full overflow-visible" role="img" aria-label="ঢাকা ও চট্টগ্রাম থেকে সারা বাংলাদেশের ৮ বিভাগে ডেলিভারির ম্যাপ">
+      {DIVISIONS.map(d=><path key={d.id} d={d.path} fill="#2f7df6" fillOpacity={at===d.id?.6:.2} stroke={at===d.id?'#bfdbfe':'#3b5279'} strokeWidth={at===d.id?1.6:1} strokeLinejoin="round" style={{transition:'fill-opacity .5s,stroke .5s'}} onMouseEnter={()=>setH(d.id)} onMouseLeave={()=>setH(null)}><title>{BN[d.id]+' বিভাগ'}</title></path>)}
+      <g className="pointer-events-none" aria-hidden="true">{R.map((r,i)=><path key={i} d={r.d} fill="none" stroke={r.trunk?'#5eead4':'#7c8ca6'} strokeWidth={r.trunk?1.6:1} strokeOpacity={r.trunk?.9:.6} strokeDasharray={r.trunk?'5 5':'2 4'}>{!still&&<animate attributeName="stroke-dashoffset" from={r.trunk?20:12} to="0" dur={r.trunk?'1.2s':'1.8s'} repeatCount="indefinite"/>}</path>)}
+        {!still&&R.map((r,i)=>r.trunk&&<circle key={i} r="3.2" fill="#ecfdf5"><animateMotion path={r.d} dur={2.6+(i%4)*.5+'s'} begin={-((i*.45)%3)+'s'} repeatCount="indefinite"/></circle>)}
+        {DISTRICT_POINTS.map(p=><circle key={p.name} cx={p.x} cy={p.y} r="2.2" fill="#cbd5e1"/>)}
+        {Object.entries(DIVISION_CITIES).map(([id,c])=><circle key={id} cx={c.x} cy={c.y} r={at===id?6:3.8} fill="#34d399" stroke="#0f172a" strokeWidth="1.5" style={{transition:'r .3s'}}/>)}
+        {HUBS.map(x=>{const c=DIVISION_CITIES[x.id];return <g key={x.id}>{!still&&<circle cx={c.x} cy={c.y} r="7" fill="none" stroke="#93c5fd" strokeWidth="1.5"><animate attributeName="r" values="7;22" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>}<circle cx={c.x} cy={c.y} r="7" fill="#0052ff" stroke="#dbeafe" strokeWidth="2"/><text x={c.x+(x.id==='dhaka'?12:-12)} y={c.y+5} textAnchor={x.id==='dhaka'?'start':'end'} fill="#fff" fontSize="15" fontWeight="700">{BN[x.id]}</text></g>;})}</g></svg></div>
+    <div className="mt-4 p-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3"><Icon n="truck" className="w-5 h-5 text-emerald-300"/><p className="text-sm">ডেলিভারি রুট: <b>ঢাকা থেকে {at==='dhaka'?'ঢাকা বিভাগ':BN[at]}</b></p></div>
+    <div className="mt-3 grid grid-cols-2 gap-3 text-center">{[['map-pin','৬৪ জেলা','ডেলিভারি এলাকা'],['clock',time,'ডেলিভারি সময়']].map(([i,a,b])=><div key={b} className="p-3 rounded-xl bg-white/5 border border-white/10"><Icon n={i} className="w-4 h-4 mx-auto text-sky-300"/><b className="block mt-1">{a}</b><span className="text-xs text-slate-400">{b}</span></div>)}</div>
+    {note&&note!=='-'&&<p className="mt-3 p-3 rounded-xl bg-[#0052ff]/25 border border-[#0052ff]/50 text-center text-sm font-semibold">{note}</p>}</div>;}

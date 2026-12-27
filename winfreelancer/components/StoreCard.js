@@ -1,0 +1,8 @@
+import Link from 'next/link';import {pslug} from '@/lib/slug';
+// One product box of a shop website (home page, shop page).
+export default function StoreCard({s,p,className=''}){const c=s.color||'#1d4ed8',d=p.suggested_price>p.sell_price?Math.round(100-p.sell_price*100/p.suggested_price):0,h=`${s.base||''}/product/${pslug(p)}`;
+  return <div className={`${className} group flex flex-col bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-shadow`}>
+    <Link href={h} className="block relative overflow-hidden bg-gray-50"><img loading="lazy" decoding="async" src={p.image||'/uploads/gallery-1.svg'} alt={p.image_alt||p.title_en} draggable={false} className="w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-300"/>{d>0&&<span style={{background:c}} className="absolute top-2 left-2 text-white text-[11px] font-bold rounded-full px-2 py-0.5">-{d}%</span>}{!p.in_stock&&<span className="absolute inset-x-0 bottom-0 bg-black/60 text-white text-xs text-center py-1">স্টক শেষ</span>}</Link>
+    <div className="p-2.5 flex flex-col flex-1"><Link href={h} className="text-sm font-semibold line-clamp-2 min-h-[2.5rem] leading-5">{p.title_en}</Link><p className="text-[11px] text-gray-500 mt-0.5 truncate">{p.cat}</p>
+      <p className="mt-1 text-sm"><b style={{color:c}}>৳{Number(p.sell_price).toLocaleString('en-US')}</b>{d>0&&<s className="text-gray-400 text-xs ml-1.5">৳{Number(p.suggested_price).toLocaleString('en-US')}</s>}</p>
+      <Link href={h} style={{background:c}} className="mt-2 block text-center rounded-lg text-white text-sm font-semibold py-2 hover:opacity-90">{p.in_stock?'কিনুন':'বিস্তারিত'}</Link></div></div>;}

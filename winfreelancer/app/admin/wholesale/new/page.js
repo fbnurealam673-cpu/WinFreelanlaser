@@ -1,0 +1,4 @@
+import {need} from '@/lib/perm';import {query} from '@/lib/db';import {Title,F} from '@/components/Kit';import LineItems from '@/components/LineItems';
+export const dynamic='force-dynamic';
+export default async function New(){await need('wholesale');const ps=await query('SELECT id,title_en title,stock_qty stock,wholesale_price price FROM products WHERE is_active=1 AND owner_store_id IS NULL ORDER BY title_en');
+  return <><Title icon="shopping-cart" t="Create wholesale" d="Counted stock goes down when you save."/><LineItems op="wholesale" wholesale products={ps.map(p=>({...p}))} priceLabel="Price each (৳)" save="Save wholesale order"><F l="Buyer name"><input name="customer" required maxLength={160}/></F><F l="Phone"><input name="phone" required maxLength={30}/></F><F l="Note"><input name="note" maxLength={255}/></F><F l="Address" w="sm:col-span-2 lg:col-span-3"><input name="address" maxLength={255}/></F></LineItems></>;}

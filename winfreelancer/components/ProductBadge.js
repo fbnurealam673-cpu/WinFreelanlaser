@@ -1,0 +1,2 @@
+const M={approved:['Live','bg-emerald-100 text-emerald-700'],pending:['Waiting for approval','bg-amber-100 text-amber-700'],rejected:['Rejected','bg-rose-100 text-rose-700']};
+export default function ProductBadge({p}){const [t,c]=p.review_status==='approved'&&!p.is_active?['Paused','bg-slate-100 text-slate-600']:M[p.review_status]||M.pending;return <span className={`inline-block text-xs font-bold rounded-full px-3 py-1 ${c}`}>{t}</span>;}

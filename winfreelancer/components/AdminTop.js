@@ -1,0 +1,7 @@
+'use client';
+import Link from 'next/link';import Icon from '@/components/Icon';
+const side=()=>{document.getElementById('adm-side')?.classList.toggle('-translate-x-full');document.getElementById('adm-ov')?.classList.toggle('hidden');};
+export default function AdminTop({name,alerts=0,href}){return <header className="adm-top sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 h-16 flex items-center gap-3"><div id="adm-ov" className="hidden lg:hidden fixed inset-0 h-screen z-40 bg-black/50" onClick={side}/><button type="button" aria-label="Menu" onClick={side} className="lg:hidden p-2 rounded-lg border border-slate-200"><Icon n="menu" className="w-5 h-5"/></button>
+  <Link href="/" target="_blank" className="inline-flex items-center gap-1.5 text-sm text-blue-700 font-semibold hover:underline whitespace-nowrap"><Icon n="external-link"/>View website</Link>
+  <Link href={href||'/admin'} aria-label={`${alerts} things waiting`} className="ml-auto relative p-2 rounded-lg text-slate-600 hover:bg-slate-100"><Icon n="bell" className="w-5 h-5"/>{alerts>0&&<span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">{alerts}</span>}</Link>
+  <span className="hidden sm:block text-sm font-semibold max-w-[160px] truncate">{name}</span><span className="w-9 h-9 rounded-full bg-[#06226b] text-white flex items-center justify-center text-sm font-bold">{(name||'A')[0].toUpperCase()}</span></header>;}

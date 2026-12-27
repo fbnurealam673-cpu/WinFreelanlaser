@@ -1,0 +1,3 @@
+import {need} from '@/lib/perm';import {orderInvoices} from '@/lib/invoice-data';import InvoiceSheet from '@/components/InvoiceSheet';import PrintButton from '@/components/PrintButton';
+export const dynamic='force-dynamic';
+export default async function Print({searchParams}){await need('orders');const l=await orderInvoices(String(searchParams.ids||'').split(','));return <><div className="no-print flex justify-between items-center mb-4"><b>{l.length} invoice{l.length===1?'':'s'}</b><PrintButton className="bg-[#0052ff]">Print / save as PDF</PrintButton></div><div className="space-y-6">{l.map(v=><InvoiceSheet key={v.id} v={v}/>)}</div></>;}
