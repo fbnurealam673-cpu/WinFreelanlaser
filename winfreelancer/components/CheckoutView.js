@@ -1,5 +1,5 @@
 'use client';
-import {useState,useEffect} from 'react';import Link from 'next/link';import {getCart,setCart,lines,track} from '@/lib/cart';import {taka,invNo} from '@/lib/status';
+import {useState,useEffect} from 'react';import Link from 'next/link';import {getCart,setCart,lines,track} from '@/lib/cart';import {taka} from '@/lib/status';import OrderInfo from './OrderInfo';
 const I='border border-gray-300 rounded-lg p-3 w-full text-base sm:text-sm';
 const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'আবার চেষ্টা করুন');return j;};
 export default function CheckoutView({s,products}){
@@ -10,10 +10,11 @@ export default function CheckoutView({s,products}){
   const list=()=>items.map(x=>({product:x.p.id,qty:x.qty,variant:x.variant}));
   async function apply(){setErr('');try{setCp(await post('/api/public',{op:'coupon',slug:s.slug,code,items:list()}));}catch(e){setCp(null);setErr(e.message);}}
   async function go(e){e.preventDefault();if(busy)return;setBusy(true);setErr('');
-    try{const j=await post('/api/order',{...f,pay:pm,slug:s.slug,coupon:cp?.code||'',items:list()});if(buy)sessionStorage.removeItem('buy_'+s.slug);else setCart(s.slug,{});setDone(j);window.scrollTo(0,0);}
+    try{const j=await post('/api/order',{...f,pay:pm,slug:s.slug,coupon:cp?.code||'',items:list()});if(buy)sessionStorage.removeItem('buy_'+s.slug);else setCart(s.slug,{});setDone({...j,info:{to:{name:f.name,phone:f.phone,address:f.address},pay:{COD:'ক্যাশ অন ডেলিভারি',bKash:'বিকাশ',Nagad:'নগদ'}[pm]||pm,total,rows:items.map(x=>({id:x.key,title:x.p.title_en,variant:x.variant,qty:x.qty,price:x.p.sell_price}))}});window.scrollTo(0,0);}
     catch(x){setErr(x.message);}setBusy(false);}
   if(done)return <div className="max-w-xl mx-auto px-4 py-16 text-center"><div style={{background:c}} className="w-16 h-16 mx-auto rounded-full text-white text-3xl flex items-center justify-center">✓</div><h1 className="text-2xl font-bold mt-4">ধন্যবাদ! আপনার অর্ডার হয়েছে</h1><p className="mt-2 text-gray-600">অর্ডার নম্বর <b>#{done.id}</b>। আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব।</p>
-    <div className="flex flex-wrap justify-center gap-3 mt-6"><Link href={(s.base||'')+done.invoice} style={{background:c}} className="rounded-lg text-white font-semibold px-6 py-3">ইনভয়েস দেখুন ({invNo(done.id)})</Link><Link href={(s.base||'')+'/shop'} className="rounded-lg border border-gray-300 font-semibold px-6 py-3">আরও কিনুন</Link></div></div>;
+    <p className="mt-5 mb-2 text-sm text-gray-600">আপনার দেওয়া তথ্য ঠিক আছে কিনা দেখে নিন:</p><OrderInfo v={done.info}/>
+    <div className="flex flex-wrap justify-center gap-3 mt-6"><Link href={(s.base||'')+'/shop'} className="rounded-lg border border-gray-300 font-semibold px-6 py-3">আরও কিনুন</Link></div></div>;
   if(!cart)return <div className="min-h-[320px]"/>;
   if(!items.length)return <p className="text-center py-20 text-gray-500">অর্ডার করার মতো কোনো প্রোডাক্ট নেই। <Link href={(s.base||'')+'/shop'} style={{color:c}} className="underline">প্রোডাক্ট দেখুন</Link></p>;
   return <form onSubmit={go} className="max-w-4xl mx-auto px-3 sm:px-4 py-6 sm:py-8 grid md:grid-cols-2 gap-6 md:gap-8"><div className="space-y-3"><h1 className="text-xl font-bold">আপনার তথ্য</h1>

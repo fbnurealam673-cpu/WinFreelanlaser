@@ -1,5 +1,5 @@
 'use client';
-import {useState,useEffect} from 'react';import Link from 'next/link';import StoreShell from './StoreShell';import DragScroll from './DragScroll';import StoreCard from './StoreCard';import {waNum,homeSections,sectionItems} from '@/lib/slug';
+import {useState,useEffect} from 'react';import Link from 'next/link';import StoreShell from './StoreShell';import DragScroll from './DragScroll';import StoreCard from './StoreCard';import CatSlider from './CatSlider';import {waNum,homeSections,sectionItems,inCat} from '@/lib/slug';
 const HH={m:'min-h-[320px] md:min-h-[420px]',l:'min-h-[400px] md:min-h-[560px]',xl:'min-h-[460px] md:min-h-[700px]'};
 function Hero({s,c,hc}){
   const imgs=s.heroList||[],[i,setI]=useState(0);
@@ -17,10 +17,12 @@ export default function StoreFront({s,products}){
   const tk=s.ticker?.length?s.ticker:[s.footer||s.title||s.brand],row=[...tk,...tk,...tk,...tk],c=s.color||'#1d4ed8';
   // product sections: the owner adds, removes and orders them in Dashboard > Home sections
   const secs=homeSections(hm,s.cats).filter(x=>x.show!==false).map(x=>({...x,items:sectionItems(x,products)})).filter(x=>x.items.length);
+  const circles=(s.cats||[]).filter(x=>x.slug!=='other').map(x=>({slug:x.slug,label:x.name,img:products.find(p=>inCat(p,x.slug)&&p.image)?.image||'/uploads/gallery-1.svg',href:(s.base||'')+'/shop?cat='+encodeURIComponent(x.slug)}));
   return <StoreShell s={s}>
     <style>{`@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}`}</style>
     {hc.show&&<Hero s={s} c={c} hc={hc}/>}
     {hm.ticker!==false&&<div style={{background:c}} className="overflow-hidden text-white text-sm py-2"><div className="flex w-max" style={{animation:'mq 30s linear infinite'}}>{[0,1].map(h=><div key={h} className="flex gap-16 pr-16">{row.map((t,i)=><span key={i} className="whitespace-nowrap">● {t}</span>)}</div>)}</div></div>}
+    {circles.length>0&&<section className="max-w-6xl mx-auto w-full px-4 py-8 md:py-10"><h2 className="text-center text-xl md:text-2xl font-bold mb-6"><span style={{borderColor:c}} className="inline-block border-b-2 pb-1">প্রোডাক্ট ক্যাটাগরি</span></h2><CatSlider items={circles}/></section>}
     {secs.map((x,i)=>{const grid=x.layout==='grid',more=(s.base||'')+'/shop'+(x.src.startsWith('cat:')?'?cat='+encodeURIComponent(x.src.slice(4)):x.src==='best'?'?sort=best':'');
       return <section id={'sec-'+x.id} key={x.id} className={`scroll-mt-4 py-8 md:py-10 ${i%2?'bg-gray-50':''}`}><div className="max-w-6xl mx-auto px-4"><div className="flex items-end justify-between gap-3 mb-5"><h2 style={{borderColor:c}} className="text-xl md:text-2xl font-bold border-b-2 pb-1">{x.title}</h2><Link href={more} style={{color:c}} className="text-sm font-semibold whitespace-nowrap">সব দেখুন</Link></div>
         {grid?<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 md:gap-4">{x.items.map(p=><StoreCard key={p.id} s={s} p={p}/>)}</div>:<DragScroll className="flex gap-3 md:gap-4 pb-3">{x.items.map(p=><StoreCard key={p.id} s={s} p={p} className="w-[160px] sm:w-[200px] shrink-0"/>)}</DragScroll>}</div></section>;})}

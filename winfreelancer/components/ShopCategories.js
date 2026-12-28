@@ -1,0 +1,13 @@
+import {query} from '@/lib/db';import {OpForm,Act} from '@/components/Act';import {Title,Panel,F,BT,SM,Empty} from '@/components/Kit';
+// Dashboard > Categories (Student / Vendor and Reseller). Saved by app/api/shop/route.js
+const I='border border-slate-300 rounded-lg p-2.5 text-sm w-full bg-white';
+export default async function ShopCategories({s}){
+  const [cats,items]=await Promise.all([
+    query('SELECT id,name_en,name_bn,store_id FROM categories WHERE store_id IS NULL OR store_id=? ORDER BY name_en',[s.id]),
+    query('SELECT sp.product_id id,sp.category_id cat,COALESCE(sp.title,p.title_en) title,p.category_id base FROM store_products sp JOIN products p ON p.id=sp.product_id WHERE sp.store_id=? AND sp.is_active=1 AND p.is_active=1 ORDER BY p.id DESC',[s.id])]);
+  const own=cats.filter(c=>c.store_id===s.id),name=id=>cats.find(c=>c.id===id)?.name_en||'Uncategorized';
+  return <><Title icon="boxes" t="Categories" d="Add your own categories and choose which products go in them. A category shows on your home page once it has a product."/>
+    <Panel t="Add a category" className="mb-5"><OpForm api="shop" op="catadd" reset className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end"><F l="Category name (English)"><input name="en" required maxLength={100} className={I}/></F><F l="Bangla name"><input name="bn" maxLength={100} className={I}/></F><button className={BT}>Add category</button></OpForm></Panel>
+    <Panel t="My categories" className="mb-5">{own.length?<div className="space-y-2">{own.map(c=><div key={c.id} className="flex flex-wrap items-center gap-2"><OpForm api="shop" op="catedit" data={{id:c.id}} className="flex flex-wrap items-center gap-2"><input name="en" aria-label="Name" defaultValue={c.name_en} required maxLength={100} className={I+' !w-48'}/><input name="bn" aria-label="Bangla name" defaultValue={c.name_bn||''} maxLength={100} className={I+' !w-48'}/><button className={SM}>Save</button></OpForm><Act api="shop" op="catdel" data={{id:c.id}} confirm="Delete this category?" className={SM}>Delete</Act></div>)}</div>:<Empty icon="boxes" t="No category of your own yet"/>}</Panel>
+    <Panel t="Products on my website">{items.length?<div className="divide-y">{items.map(p=><OpForm key={p.id+'-'+p.cat} api="shop" op="setcat" data={{product:p.id}} className="flex flex-wrap items-center gap-3 py-3"><span className="flex-1 min-w-[180px] text-sm font-semibold">{p.title}</span><select name="cat" aria-label="Category" defaultValue={p.cat||''} className={I+' sm:!w-64'}><option value="">Default: {name(p.base)}</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name_en}</option>)}</select><button className={SM}>Save</button></OpForm>)}</div>:<Empty icon="package" t="Add products to your website first"/>}</Panel></>;
+}

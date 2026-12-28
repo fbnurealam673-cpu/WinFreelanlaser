@@ -1,4 +1,4 @@
-import {guard,readJson,fail,str,int,color,safeUrl,safeUrls,domainOk} from '@/lib/security';import {query} from '@/lib/db';import {getSession} from '@/lib/auth';import {isShop} from '@/lib/roles';import {gsc,ids} from '@/lib/seo';import {ensureCols} from '@/lib/ensure';import {setOrderStatus} from '@/lib/orders';import {getSettings} from '@/lib/settings';import {answer} from '@/lib/errors';
+import {payList} from '@/lib/pay';import {guard,readJson,fail,str,int,color,safeUrl,safeUrls,domainOk} from '@/lib/security';import {query} from '@/lib/db';import {getSession} from '@/lib/auth';import {isShop} from '@/lib/roles';import {gsc,ids} from '@/lib/seo';import {ensureCols} from '@/lib/ensure';import {setOrderStatus} from '@/lib/orders';import {getSettings} from '@/lib/settings';import {answer} from '@/lib/errors';
 const J=(o,s=200)=>Response.json(o,{status:s});
 const slugify=t=>(String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'page')+'-'+Math.random().toString(36).slice(2,6);
 export async function POST(req){
@@ -22,10 +22,7 @@ export async function POST(req){
     if(b.op==='design'){await query('UPDATE stores SET brand_name=?,logo_url=?,primary_color=?,footer_color=?,footer_text=?,ticker=? WHERE id=?',[str(b.brand,120)||null,safeUrl(b.logo),color(b.color,'#1d4ed8'),color(b.fcolor),str(b.footer,255)||null,str(b.ticker,2000)||null,s.id]);return J({msg:'Store design saved'});}
     if(b.op==='contact'){await query('UPDATE stores SET facebook_url=?,tiktok_url=?,instagram_url=? WHERE id=?',[url(b.facebook),url(b.tiktok),url(b.instagram),s.id]);return J({msg:'Social links saved'});}
     if(b.op==='payment'){
-      const num=v=>String(v||'').replace(/[\s+-]/g,'').replace(/^88/,'');const list=[];
-      if(b.cod)list.push('COD');
-      for(const [k,n] of [['bkash','bKash'],['nagad','Nagad']])if(b[k+'_on']){const x=num(b[k+'_num']);if(!/^01\d{9}$/.test(x))return J({error:n+' number must be 11 digits, like 01XXXXXXXXX'},400);list.push(n+' '+x);}
-      if(!list.length)return J({error:'Turn on at least one payment method'},400);
+      const {list,error}=payList(b);if(error)return J({error},400);
       await query('UPDATE stores SET payment_methods=? WHERE id=?',[JSON.stringify(list),s.id]);return J({msg:'Payment settings saved'});}
     if(b.op==='seo'){
       // a wrong ID would silently do nothing, so say it now

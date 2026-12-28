@@ -1,6 +1,6 @@
 // Extra tables and columns for orders, courier, exchange, wallet, purchase, stock, employees ... (the old "Are You Ready" dashboard).
 // lib/ensure.js runs this once automatically, so an older database is upgraded without any manual work.
-export const OPS_VERSION='1';
+export const OPS_VERSION='2';
 export const ORDER_ENUM="ENUM('pending','confirmed','invoiced','hold','unmatch','shipped','partial','delivered','cancelled','returned')";
 export const OPS_COLS=[
   ['orders','discount','INT NOT NULL DEFAULT 0'],['orders','coupon_code','VARCHAR(40) NULL'],['orders','courier_name','VARCHAR(60) NULL'],['orders','tracking_no','VARCHAR(80) NULL'],
@@ -8,6 +8,7 @@ export const OPS_COLS=[
   ['order_items','variant','VARCHAR(80) NULL'],['order_items','stock_taken','TINYINT(1) NOT NULL DEFAULT 0'],['order_items','qty_returned','INT NOT NULL DEFAULT 0'],
   ['products','stock_qty','INT NULL'],['products','brand_id','INT NULL'],['products','sizes','VARCHAR(255) NULL'],['products','colors','VARCHAR(255) NULL'],
   ['categories','parent_id','INT NULL'],['stores','contact_json','TEXT NULL'],['users','role_id','INT NULL'],
+  ['categories','store_id','INT NULL'],['store_products','category_id','INT NULL'],['products','sku','VARCHAR(60) NULL'],
 ];
 const T=(n,b)=>`CREATE TABLE IF NOT EXISTS ${n} (id INT AUTO_INCREMENT PRIMARY KEY, ${b}, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4`;
 export const OPS_TABLES=[

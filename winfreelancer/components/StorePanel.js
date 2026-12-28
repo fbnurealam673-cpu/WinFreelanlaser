@@ -2,17 +2,18 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {query} from '@/lib/db';
 import {getSession} from '@/lib/auth';
-import {ensureCols} from '@/lib/ensure';import {storeUrl} from '@/lib/site';import {PANEL} from '@/lib/roles';import {ICON} from '@/lib/config';import MyProducts from '@/components/MyProducts';import SupplyOrders from '@/components/SupplyOrders';
+import {ensureCols} from '@/lib/ensure';import {storeUrl} from '@/lib/site';import {PANEL} from '@/lib/roles';import {ICON} from '@/lib/config';import MyProducts from '@/components/MyProducts';import ShopCategories from '@/components/ShopCategories';import SupplyOrders from '@/components/SupplyOrders';
 import Form from '@/components/Form';
 import ImageField from '@/components/ImageField';
 import MediaLibrary from '@/components/MediaLibrary';
 import {I,B} from '@/lib/ui';
-import Icon from '@/components/Icon';import {OpForm} from '@/components/Act';import {Hero,Sections,ContactPage,Wallet,Customers,Coupons,Reviews,Analytics,Support} from '@/components/SellerTabs';import {invoicePath} from '@/lib/invoice';import {SHOP_FLOW,label,tone,invNo} from '@/lib/status';import {getSettings} from '@/lib/settings';import {wallet} from '@/lib/wallet';
+import Icon from '@/components/Icon';import {OpForm} from '@/components/Act';import {Hero,Sections,ContactPage,Wallet,Customers,Coupons,Reviews,Analytics,Support} from '@/components/SellerTabs';import {SHOP_FLOW,label,tone,invNo} from '@/lib/status';import {getSettings} from '@/lib/settings';import {wallet} from '@/lib/wallet';
 // One dashboard used by two roles. Student / Vendor sees it at /dashboard, Reseller at /reseller (with product upload + supply orders).
 
 // [key, menu text, icon, group]
 const BASE_TABS=[['overview','Overview','layout-dashboard','Overview'],['analytics','Analytics','chart-column'],
   ['orders','Orders & invoices','shopping-cart','Store'],['products','Products','package'],
+  ['categories','Categories','boxes'],
   ['hero','Hero section','image','My website'],['home','Home sections','layout-list'],['contact','Contact page','map-pin'],['design','Store design','palette'],['pages','Extra pages','file-text'],['social','Social links','globe'],['media','Media','image'],['domain','Domain & SEO','search'],
   ['customers','Customers','users','Growth'],['coupons','Coupons','ticket-percent'],['reviews','Reviews','star'],
   ['wallet','Wallet & payouts','wallet','Money'],['payment','Payment methods','credit-card'],['support','Support','life-buoy','Help']];
@@ -27,12 +28,12 @@ const Head=({t,d})=><div className="mb-6"><h1 className="text-2xl md:text-3xl fo
 const Hidden=({op,id,name='id'})=><><input type="hidden" name="op" value={op}/>{id!=null&&<input type="hidden" name={name} value={id}/>}</>;
 const Badge=({s})=><span className={`text-xs font-bold rounded-full px-3 py-1 ${tone(s)}`}>{label(s)}</span>;
 
-function Orders({os,items,limit,site,full}){
+function Orders({os,items,limit,panel,full}){
   const rows=limit?os.slice(0,limit):os;
   if(!rows.length)return <Card><div className="text-center py-10"><p className="font-semibold mt-2">No orders yet</p><p className="text-sm text-slate-500">When a customer orders from your website, it will appear here.</p></div></Card>;
   return <div className="space-y-4">{rows.map(o=>{const its=items.filter(i=>i.order_id===o.id),qty=its.reduce((a,i)=>a+i.qty,0),mfs=/bkash|nagad/i.test(o.payment_method||'');
     return <div key={o.id} className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200"><b className="text-lg">Order #{o.id}</b><span className="text-xs text-slate-500">{when(o.created_at)}</span><span className="ml-auto flex items-center gap-2"><Badge s={o.status}/><a href={site+invoicePath(o.id)} target="_blank" className="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:border-blue-500 rounded-lg px-3 py-1.5 text-sm font-semibold"><Icon n="file-text"/>Invoice {invNo(o.id)}</a></span></div>
+      <div className="flex flex-wrap items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200"><b className="text-lg">Order #{o.id}</b><span className="text-xs text-slate-500">{when(o.created_at)}</span><span className="ml-auto flex items-center gap-2"><Badge s={o.status}/><a href={panel+'/invoice/'+o.id} target="_blank" className="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:border-blue-500 rounded-lg px-3 py-1.5 text-sm font-semibold"><Icon n="file-text"/>Invoice {invNo(o.id)}</a></span></div>
       <div className="grid lg:grid-cols-3 gap-6 p-5">
         <div className="lg:col-span-1"><p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">Ordered products ({qty} pcs)</p>
           <div className="space-y-3">{its.map(i=><div key={i.id} className="flex items-center gap-3"><img src={list(i.image)[0]||''} alt="" className="w-14 h-14 rounded-xl object-cover bg-slate-100 border"/><div className="min-w-0 flex-1"><p className="font-semibold text-sm truncate">{i.title}</p>{i.variant&&<p className="text-xs text-slate-600">{i.variant}</p>}<p className="text-xs text-slate-500">{taka(i.sell_price)} each</p></div><div className="text-right"><span className="inline-block bg-blue-600 text-white text-xs font-bold rounded-lg px-2 py-1">Qty {i.qty}</span><p className="text-sm font-bold mt-1">{taka(i.sell_price*i.qty)}</p></div></div>)}</div>
@@ -58,7 +59,7 @@ export default async function StorePanel({searchParams,role}){
   const mineUp=reseller?await query("SELECT p.*,(SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.status IN ('delivered','partial')) sold FROM products p WHERE p.owner_store_id=? AND p.review_status<>'deleted' ORDER BY p.id DESC",[s.id]):[];
   const supply=reseller?await query("SELECT oi.id,oi.order_id,oi.qty,oi.wholesale_price,oi.store_own,oi.title,oi.image,oi.created_at,oi.status,oi.store_name,oi.customer_name,oi.customer_phone,oi.customer_address FROM (SELECT oi.id,oi.order_id,oi.qty,oi.wholesale_price,(o.store_id=p.owner_store_id) store_own,p.title_en title,p.image,o.created_at,o.status,st.store_name,o.customer_name,o.customer_phone,o.customer_address FROM order_items oi JOIN products p ON p.id=oi.product_id JOIN orders o ON o.id=oi.order_id JOIN stores st ON st.id=o.store_id WHERE p.owner_store_id=?) oi WHERE oi.store_own=0 ORDER BY oi.id DESC LIMIT 200",[s.id]):[];
   const supplyEarn=reseller?Number((await query("SELECT COALESCE(SUM(oi.wholesale_price*oi.qty),0) n FROM order_items oi JOIN products p ON p.id=oi.product_id JOIN orders o ON o.id=oi.order_id WHERE p.owner_store_id=? AND o.store_id<>p.owner_store_id AND o.status IN ('delivered','partial')",[s.id]))[0].n):0;
-  const allCats=reseller&&tab==='uploads'?await query('SELECT id,name_en,name_bn FROM categories ORDER BY name_en'):[];
+  const allCats=reseller&&tab==='uploads'?await query('SELECT id,name_en,name_bn FROM categories WHERE store_id IS NULL OR store_id=? ORDER BY name_en',[s.id]):[];
   const waiting=mineUp.filter(p=>p.review_status==='pending').length,live=mineUp.filter(p=>p.review_status==='approved'&&p.is_active).length;
   const [{n:mine}]=await query('SELECT COUNT(*) n FROM store_products WHERE store_id=? AND is_active=1',[s.id]);
   const rev=os.filter(o=>['delivered','partial'].includes(o.status)).reduce((a,o)=>a+Number(o.total),0),pending=os.filter(o=>o.status==='pending').length;
@@ -78,11 +79,11 @@ export default async function StorePanel({searchParams,role}){
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">{[['Total orders',os.length,'🧾','from-blue-500 to-blue-700'],['Pending orders',pending,'⏳','from-amber-400 to-orange-500'],['Completed sales',taka(rev),'💰','from-emerald-500 to-teal-600'],['Wallet balance',taka(bal),'👛','from-violet-500 to-purple-700']].map(([a,b,i,g])=><div key={a} className={`bg-gradient-to-br ${g} text-white rounded-2xl p-5 shadow-sm`}><div className="text-2xl opacity-90">{i}</div><b className="text-2xl md:text-3xl block mt-2">{b}</b><span className="text-sm opacity-90">{a}</span></div>)}</div>
         {reseller&&<><div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">{[['Uploaded products',mineUp.length],['Live on main website',live],['Waiting for approval',waiting],['Supply earnings (delivered)',taka(supplyEarn)]].map(([a,b])=><div key={a} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><b className="text-2xl block text-[#0047d9]">{b}</b><span className="text-sm text-slate-500">{a}</span></div>)}</div>
           <Link href={base+'?tab=uploads'} className={`${B} inline-block mb-6`}>＋ Upload a new product</Link></>}
-        <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-lg">Latest orders</h2><Link href={base+'?tab=orders'} className="text-blue-600 text-sm font-semibold">See all →</Link></div><Orders os={os} items={items} limit={3} site={url} full={full}/></>}
+        <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-lg">Latest orders</h2><Link href={base+'?tab=orders'} className="text-blue-600 text-sm font-semibold">See all →</Link></div><Orders os={os} items={items} limit={3} panel={base} full={full}/></>}
 
       {tab==='uploads'&&<><Head t="My uploaded products" d="Products you add here go to the main website after admin approval. Every student and reseller can then sell them at their own price."/><MyProducts products={mineUp} cats={allCats} edit={searchParams?.edit} base={base}/></>}
       {tab==='supply'&&<><Head t="Supply orders" d="Orders for your products that came from other shops. You get the wholesale price when the order is delivered."/><SupplyOrders rows={supply}/></>}
-      {tab==='orders'&&<><Head t="Orders" d="Which customer ordered which product, and how many."/><Orders os={os} items={items} site={url} full={full}/></>}
+      {tab==='orders'&&<><Head t="Orders" d="Which customer ordered which product, and how many."/><Orders os={os} items={items} panel={base} full={full}/></>}
 
       {tab==='products'&&<><Head t="Products" d="Add products to your website, set your price, and upload your own product photos."/>
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">{ps.map(p=>{const imgs=p.i?list(p.i):[...new Set([...list(p.image),...(()=>{try{return Array.isArray(p.gallery)?p.gallery:JSON.parse(p.gallery||'[]')}catch{return []}})()])],on=!!p.sell_price;
@@ -108,7 +109,7 @@ export default async function StorePanel({searchParams,role}){
           <Card t="Text & footer"><div className="grid gap-5"><Field l="Sliding text bar" hint="One text per line. They slide automatically."><textarea name="ticker" rows={3} defaultValue={s.ticker||''} className={I}/></Field><Field l="Footer text"><input name="footer" defaultValue={s.footer_text||''} className={I}/></Field></div></Card>
           <button className={`${B} px-10 py-3`}>Save design</button></Form></>}
 
-      {tab==='hero'&&<Hero s={s}/>}{tab==='home'&&<Sections s={s}/>}{tab==='contact'&&<ContactPage s={s}/>}{tab==='wallet'&&<Wallet s={s} reseller={reseller}/>}{tab==='customers'&&<Customers s={s} q={searchParams?.q}/>}{tab==='coupons'&&<Coupons s={s}/>}{tab==='reviews'&&<Reviews s={s}/>}{tab==='analytics'&&<Analytics s={s} days={searchParams?.days} base={base}/>}{tab==='support'&&<Support s={s}/>}
+      {tab==='categories'&&<ShopCategories s={s}/>}{tab==='hero'&&<Hero s={s}/>}{tab==='home'&&<Sections s={s}/>}{tab==='contact'&&<ContactPage s={s}/>}{tab==='wallet'&&<Wallet s={s} reseller={reseller}/>}{tab==='customers'&&<Customers s={s} q={searchParams?.q}/>}{tab==='coupons'&&<Coupons s={s}/>}{tab==='reviews'&&<Reviews s={s}/>}{tab==='analytics'&&<Analytics s={s} days={searchParams?.days} base={base}/>}{tab==='support'&&<Support s={s}/>}
       {tab==='payment'&&<><Head t="Payment methods" d="Choose how customers can pay and set your account numbers. You can change a number any time."/>
         <Form action="seller" className="space-y-5"><Hidden op="payment"/>
           {[['bkash','bKash','#e2136e',bk,'Customers send money to this bKash number, then enter their number and TrxID at checkout.'],['nagad','Nagad','#f6921e',ng,'Customers send money to this Nagad number, then enter their number and TrxID at checkout.']].map(([k,n,col,cur,d])=><Card key={k}>

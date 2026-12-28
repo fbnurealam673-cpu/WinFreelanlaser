@@ -1,4 +1,4 @@
-import {guard,readJson,fail,str,int,safeUrl,safeUrls} from '@/lib/security';import {query,transaction} from '@/lib/db';import {getSession} from '@/lib/auth';import {isShop} from '@/lib/roles';import {ensureCols} from '@/lib/ensure';import {wallet} from '@/lib/wallet';import {mapSrc} from '@/lib/seo';import {answer,oops} from '@/lib/errors';import {getSettings} from '@/lib/settings';
+import {revalidateTag} from 'next/cache';import {guard,readJson,fail,str,int,safeUrl,safeUrls} from '@/lib/security';import {query,transaction} from '@/lib/db';import {getSession} from '@/lib/auth';import {isShop} from '@/lib/roles';import {ensureCols} from '@/lib/ensure';import {wallet} from '@/lib/wallet';import {mapSrc} from '@/lib/seo';import {answer,oops} from '@/lib/errors';import {getSettings} from '@/lib/settings';
 // Seller dashboard: hero, home sections, contact page, wallet, coupons, review replies, support. Every query is limited to the owner's own shop.
 const J=(o,s=200)=>Response.json(o,{status:s}),hj=v=>{try{return v?JSON.parse(v):{}}catch{return {}}},on=v=>v!=='0';
 export async function POST(req){
@@ -32,6 +32,17 @@ export async function POST(req){
       await transaction(async q=>{const r=await q('INSERT INTO tickets(store_id,subject,priority,updated_at) VALUES(?,?,?,NOW())',[s.id,t,['low','medium','high','urgent'].includes(b.priority)?b.priority:'medium']);await q('INSERT INTO ticket_msgs(ticket_id,by_name,body) VALUES(?,?,?)',[r.insertId,s.store_name,m]);});return J({msg:'Message sent to the office'});}
     if(b.op==='ticketmsg'){const m=str(b.body,4000),[t]=await query('SELECT id FROM tickets WHERE id=? AND store_id=?',[id,s.id]);if(!t||!m)oops('Write a message');
       await query('INSERT INTO ticket_msgs(ticket_id,by_name,body) VALUES(?,?,?)',[t.id,s.store_name,m]);await query("UPDATE tickets SET status='open',updated_at=NOW() WHERE id=?",[t.id]);return J({msg:'Sent'});}
+    // the shop's own categories, and which category each of its products is shown in
+    if(b.op==='catadd'||b.op==='catedit'){const en=str(b.en,100),bn=str(b.bn,100)||en;if(!en)oops('Write the category name');
+      if((await query('SELECT id FROM categories WHERE (store_id IS NULL OR store_id=?) AND (name_en=? OR name_bn=?) AND id<>?',[s.id,en,bn,id])).length)oops('This category already exists');
+      if(b.op==='catadd'){const slug=(en.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80)||'cat')+'-'+Math.random().toString(36).slice(2,7);await query('INSERT INTO categories(name_en,name_bn,slug,store_id) VALUES(?,?,?,?)',[en,bn,slug,s.id]);}
+      else{const r=await query('UPDATE categories SET name_en=?,name_bn=? WHERE id=? AND store_id=?',[en,bn,id,s.id]);if(!r.affectedRows)oops('Category not found');}
+      revalidateTag('site');return J({msg:b.op==='catadd'?'Category added':'Category saved'});}
+    if(b.op==='catdel'){if(!(await query('SELECT id FROM categories WHERE id=? AND store_id=?',[id,s.id])).length)oops('Category not found');
+      await transaction(async q=>{await q('UPDATE products SET category_id=NULL WHERE category_id=?',[id]);await q('UPDATE store_products SET category_id=NULL WHERE category_id=?',[id]);await q('DELETE FROM categories WHERE id=?',[id]);});
+      revalidateTag('site');return J({msg:'Category deleted'});}
+    if(b.op==='setcat'){const cat=int(b.cat,1,1e9);if(cat&&!(await query('SELECT id FROM categories WHERE id=? AND (store_id IS NULL OR store_id=?)',[cat,s.id])).length)oops('Category not found');
+      await query('UPDATE store_products SET category_id=? WHERE store_id=? AND product_id=?',[cat||null,s.id,int(b.product,1,1e9,0)]);return J({msg:'Saved'});}
     return J({error:'Bad request'},400);
   }catch(e){return answer(e,fail);}
 }

@@ -1,8 +1,8 @@
-import {revalidateTag} from 'next/cache';import bcrypt from 'bcryptjs';import {ensurePk} from '@/lib/ensurePk';import {ensureCols} from '@/lib/ensure';import {guard,readJson,fail,str,int} from '@/lib/security';import {query} from '@/lib/db';import {setSession} from '@/lib/auth';import {staff,can} from '@/lib/perm';import {moveStock} from '@/lib/orders';import {transaction} from '@/lib/db';import {answer} from '@/lib/errors';import {ensurePages,mk,slugify,RESERVED} from '@/lib/pages';import {TYPES} from '@/lib/blocks-def';
+import {revalidateTag} from 'next/cache';import {payList} from '@/lib/pay';import bcrypt from 'bcryptjs';import {ensurePk} from '@/lib/ensurePk';import {ensureCols} from '@/lib/ensure';import {guard,readJson,fail,str,int} from '@/lib/security';import {query} from '@/lib/db';import {setSession} from '@/lib/auth';import {staff,can} from '@/lib/perm';import {moveStock} from '@/lib/orders';import {transaction} from '@/lib/db';import {answer} from '@/lib/errors';import {ensurePages,mk,slugify,RESERVED} from '@/lib/pages';import {TYPES} from '@/lib/blocks-def';
 const J=(o,s=200)=>Response.json(o,{status:s});
 const KEYS=['whatsapp','whatsapp_msg','hero_btn1_link','reg_tagline','site_name','logo','favicon','primary','accent','hero_title','hero_sub','hero_image','meta_title','meta_description','phone','email','address','footer_text','server_ip','cname','ns1','ns2','ga_id','gtm_id','pixel_id','gsc_code','popup_on','popup_delay','popup_product','popup_price','map_embed','fb_url','tg_url','wa_channel','about_short','reseller_auto'];
 // which part of the panel each action belongs to (staff roles are checked against this)
-const PART={product:'products',delproduct:'products',addcat:'products',editcat:'products',delcat:'products',import:'products',rp_ok:'products',rp_no:'products',vrole:'accounts',vstatus:'accounts',vpass:'accounts',vdomain:'accounts',vpay:'payments',addpage:'site',delpage:'site',savepage:'site',settings:'site',package:'site'};
+const PART={product:'products',delproduct:'products',addcat:'products',editcat:'products',delcat:'products',import:'products',rp_ok:'products',rp_no:'products',vrole:'accounts',vstatus:'accounts',vpass:'accounts',vdomain:'accounts',vpay:'payments',vpayment:'payments',addpage:'site',delpage:'site',savepage:'site',settings:'site',package:'site'};
 const dom=d=>String(d||'').toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/.*$/,'').trim()||null;
 export async function POST(req){
   revalidateTag('site');
@@ -17,7 +17,7 @@ export async function POST(req){
       else pid=(await query('INSERT INTO products(category_id,title_en,title_bn,description_en,wholesale_price,suggested_price,image,in_stock,is_new,is_active,gallery) VALUES(?,?,?,?,?,?,?,?,?,?,?)',v)).insertId;
       await query('UPDATE products SET meta_title=?,meta_description=?,image_alt=? WHERE id=?',[str(b.meta_title,160)||null,str(b.meta_description,300)||null,str(b.image_alt,200)||null,pid]);
       const pickd=v=>[].concat(v||[]).join(',').split(',').map(x=>x.trim()).filter(Boolean).join(',').slice(0,255)||null;
-      await query('UPDATE products SET brand_id=?,sizes=?,colors=? WHERE id=?',[int(b.brand,1,1e9),pickd(b.sizes),pickd(b.colors),pid]);
+      await query('UPDATE products SET brand_id=?,sizes=?,colors=?,sku=? WHERE id=?',[int(b.brand,1,1e9),pickd(b.sizes),pickd(b.colors),str(b.sku,60)||null,pid]);
       // stock quantity: empty = not counted. The change is written in Inventory > Ledger
       // (only when the box was really changed, so orders placed while this form was open are not lost)
       const sq=b.stock_qty===b.stock_was&&b.id?null:String(b.stock_qty??'').trim(),[cur]=await query('SELECT stock_qty FROM products WHERE id=?',[pid]);
@@ -34,7 +34,7 @@ export async function POST(req){
     if(b.op==='addcat'){const slug=String(b.en).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cat-'+Date.now();await query('INSERT INTO categories(name_en,name_bn,slug,parent_id) VALUES(?,?,?,?)',[b.en,b.bn||b.en,slug,int(b.parent,1,1e9)]);return J({msg:'Category added'});}
     if(b.op==='editcat'){const par=int(b.parent,1,1e9);if(par&&(par===Number(b.id)||(await query('SELECT id FROM categories WHERE parent_id=?',[b.id])).length||(await query('SELECT id FROM categories WHERE id=? AND parent_id IS NOT NULL',[par])).length))return J({error:'A sub category can only be placed under a main category'},400);
       await query('UPDATE categories SET name_en=?,name_bn=?,parent_id=? WHERE id=?',[b.en,b.bn||b.en,par,b.id]);return J({msg:'Category saved'});}
-    if(b.op==='delcat'){await query('UPDATE products SET category_id=NULL WHERE category_id=?',[b.id]);await query('UPDATE categories SET parent_id=NULL WHERE parent_id=?',[b.id]);await query('DELETE FROM categories WHERE id=?',[b.id]);return J({msg:'Category deleted'});}
+    if(b.op==='delcat'){await ensureCols();await query('UPDATE products SET category_id=NULL WHERE category_id=?',[b.id]);await query('UPDATE store_products SET category_id=NULL WHERE category_id=?',[b.id]);await query('UPDATE categories SET parent_id=NULL WHERE parent_id=?',[b.id]);await query('DELETE FROM categories WHERE id=?',[b.id]);return J({msg:'Category deleted'});}
     if(b.op==='addpage'){
       await ensurePages();const title=String(b.title||'').trim().slice(0,150);if(!title)return J({error:'Enter a page title'},400);
       let slug=slugify(title)||'page';if(RESERVED.includes(slug)||(await query('SELECT id FROM site_pages WHERE slug=?',[slug])).length)slug=slug+'-'+Math.random().toString(36).slice(2,5);
@@ -66,6 +66,7 @@ export async function POST(req){
       if(!r.affectedRows)return J({error:'Account not found'},404);return J({msg:'Password reset'});
     }
     if(b.op==='vdomain'){const d=dom(b.domain);if(d&&!/^(?=.{4,150}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(d))return J({error:'Enter a valid domain like myshop.com'},400);await query('UPDATE stores SET custom_domain=? WHERE id=?',[d,b.id]);return J({msg:d?'Domain saved: '+d:'Domain removed'});}
+    if(b.op==='vpayment'){const {list,error}=payList(b);if(error)return J({error},400);await query('UPDATE stores SET payment_methods=? WHERE id=?',[JSON.stringify(list),b.id]);return J({msg:'Payment numbers saved'});}
     if(b.op==='vpay'){const a=parseInt(b.amount);if(!a||!['received','payout'].includes(b.kind))return J({error:'Invalid amount'},400);await query('INSERT INTO vendor_ledger(store_id,kind,amount,note) VALUES(?,?,?,?)',[b.id,b.kind,a,b.note||null]);return J({msg:'Recorded'});}
     if(b.op==='import'){
       await ensureCols();const rows=Array.isArray(b.rows)?b.rows.slice(0,200):[],cc={},errors=[];let added=0,updated=0,skipped=0;
@@ -75,7 +76,7 @@ export async function POST(req){
           const en=String(r.title_en||'').trim(),w=Math.round(num(r.wholesale_price));
           if(!en||!(w>=0)){skipped++;errors.push(`Row ${r._n}: name and wholesale price are required`);continue;}
           const s=Math.round(num(r.suggested_price))||null,cn=String(r.category||'').trim();let cid=null;
-          if(cn){if(!(cn in cc)){const [c]=await query('SELECT id FROM categories WHERE name_en=? OR name_bn=? LIMIT 1',[cn,cn]);if(c)cc[cn]=c.id;else{const ins=await query('INSERT INTO categories(name_en,name_bn,slug) VALUES(?,?,?)',[cn,cn,(cn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cat')+'-'+Math.random().toString(36).slice(2,5)]);cc[cn]=ins.insertId;}}cid=cc[cn];}
+          if(cn){if(!(cn in cc)){const [c]=await query('SELECT id FROM categories WHERE (name_en=? OR name_bn=?) AND store_id IS NULL LIMIT 1',[cn,cn]);if(c)cc[cn]=c.id;else{const ins=await query('INSERT INTO categories(name_en,name_bn,slug) VALUES(?,?,?)',[cn,cn,(cn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'cat')+'-'+Math.random().toString(36).slice(2,5)]);cc[cn]=ins.insertId;}}cid=cc[cn];}
           const gal=JSON.stringify(sp(r.gallery)),stock=String(r.in_stock||'').trim()===''?1:fl(r.in_stock),isnew=fl(r.is_new),bn=String(r.title_bn||'').trim()||null,desc=String(r.description||'').trim()||null,img=String(r.image||'').trim()||null;
           const [ex]=await query('SELECT id FROM products WHERE title_en=? AND owner_store_id IS NULL LIMIT 1',[en]);
           if(ex){

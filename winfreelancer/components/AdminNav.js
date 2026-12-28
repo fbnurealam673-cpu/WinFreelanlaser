@@ -22,7 +22,7 @@ export const MENU=[
   ['Employees','user-check','employees',[['Employee list','/admin/m/employees'],['Lead commissions','/admin/m/commissions'],['Fines / penalties','/admin/m/penalties'],['Salary sheet','/admin/salary']]],
   ['Site settings','settings','site',[['Appearance & SEO','/admin/appearance'],['Home page & FAQ','/admin/home'],['Pages (builder)','/admin/pages'],['Packages','/admin/packages']]],
   ['Reviews','message-square','reviews','/admin/reviews'],
-  ['Roles & staff','shield-check','admin','/admin/roles'],['Security','lock','admin','/admin/security'],['Old panel','history','admin','/admin/legacy'],
+  ['Roles & staff','shield-check','admin','/admin/roles'],['Security','lock','admin','/admin/security'],
 ];
 export default function AdminNav({n={},perms=[],admin}){
   const p=usePathname(),sp=useSearchParams(),here=p+(sp.toString()?'?'+sp:''),ok=m=>!m||admin||perms.includes(m);
