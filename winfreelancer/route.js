@@ -20,7 +20,8 @@ export async function POST(req,{params}){
       const role=b.role==='reseller'?'reseller':'seller'; // never trust another value here
       if(!name||!phone||!phoneOk(phone)||!emailOk(email))return J({error:'সঠিক নাম, মোবাইল নম্বর ও ইমেইল দিন'},400);
       if(pw.length<8||pw.length>100)return J({error:'পাসওয়ার্ড ৮ থেকে ১০০ অক্ষরের হতে হবে'},400);
-      const pkgOn=(await getSettings()).h_show_pkg==='1',ds=int(b.district,1,1e9);
+      // a package is asked for only when the section is on AND at least one package is active
+      const pkgOn=(await getSettings()).h_show_pkg==='1'&&(await query('SELECT id FROM packages WHERE is_active=1 LIMIT 1')).length>0,ds=int(b.district,1,1e9);
       // packages switched off: the visitor picks nothing, a default package is stored behind the scenes
       let pk=pkgOn?int(b.package,1,1e9):(await query('SELECT id FROM packages ORDER BY is_active DESC,price,sort_order,id LIMIT 1'))[0]?.id;
       if(!pkgOn&&!pk)pk=(await query("INSERT INTO packages(name,price,is_active) VALUES('Free',0,0)")).insertId;
